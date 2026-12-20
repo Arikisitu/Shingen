@@ -45,6 +45,38 @@ class UiPreferences(
 
     val imagesInDescription: Preference<Boolean> = preferenceStore.getBoolean("pref_render_images_description", true)
 
+    // Dynamic Manga Cover Colors & Appearance
+    val dynamicMangaColors: Preference<Boolean> = preferenceStore.getBoolean("pref_dynamic_manga_colors", true)
+
+    val coverBackgroundGradients: Preference<Boolean> = preferenceStore.getBoolean("pref_cover_bg_gradients", true)
+
+    val blurredCoverBackdrop: Preference<Boolean> = preferenceStore.getBoolean("pref_blurred_cover_backdrop", true)
+
+    val dynamicButtonColors: Preference<Boolean> = preferenceStore.getBoolean("pref_dynamic_button_colors", true)
+
+    val gradientIntensity: Preference<GradientIntensity> = preferenceStore.getEnum("pref_gradient_intensity", GradientIntensity.BALANCED)
+
+    val gradientAnimation: Preference<Boolean> = preferenceStore.getBoolean("pref_gradient_animation", true)
+
+    val reducedAnimations: Preference<Boolean> = preferenceStore.getBoolean("pref_reduced_animations", false)
+
+    val hapticFeedback: Preference<Boolean> = preferenceStore.getBoolean("pref_haptic_feedback", true)
+
+    val performanceProfile: Preference<PerformanceProfile> = preferenceStore.getEnum("pref_performance_profile", PerformanceProfile.AUTOMATIC)
+
+    enum class GradientIntensity(val title: String, val factor: Float) {
+        SUBTLE("Subtle", 0.55f),
+        BALANCED("Balanced", 1.0f),
+        VIBRANT("Vibrant", 1.45f),
+    }
+
+    enum class PerformanceProfile(val title: String) {
+        AUTOMATIC("Automatic"),
+        BATTERY_SAVER("Battery Saver"),
+        BALANCED("Balanced"),
+        HIGH_PERFORMANCE("High Performance"),
+    }
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

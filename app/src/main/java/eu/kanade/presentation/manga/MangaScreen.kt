@@ -2,6 +2,7 @@ package eu.kanade.presentation.manga
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -45,9 +48,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
+import eu.kanade.presentation.manga.components.ChapterOverviewCard
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.manga.components.MangaActionRow
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
@@ -56,11 +61,14 @@ import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.presentation.theme.DynamicMangaColors
+import eu.kanade.presentation.theme.rememberDynamicMangaColors
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.chapter.model.Chapter
@@ -73,6 +81,7 @@ import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.shouldExpandFAB
 import tachiyomi.source.local.isLocal
 import kotlin.time.Instant
@@ -262,6 +271,7 @@ private fun MangaScreenSmallImpl(
     onInvertSelection: () -> Unit,
 ) {
     val chapterListState = rememberLazyListState()
+    val (dynamicColors, useBlurredBackdrop) = rememberMangaVisualConfig(state.manga)
 
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
@@ -275,7 +285,19 @@ private fun MangaScreenSmallImpl(
         onAllChapterSelected(false)
     }
 
+    Box(
+        modifier = Modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    dynamicColors.topGradient,
+                    dynamicColors.midGradient,
+                    dynamicColors.bottomGradient,
+                ),
+            ),
+        ),
+    ) {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             val isFirstItemVisible by remember {
                 derivedStateOf { chapterListState.firstVisibleItemIndex == 0 }
@@ -333,6 +355,8 @@ private fun MangaScreenSmallImpl(
                     )
                 },
                 icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+                containerColor = dynamicColors.accent,
+                contentColor = dynamicColors.onAccent,
                 onClick = onContinueReading,
                 expanded = chapterListState.shouldExpandFAB(),
                 modifier = Modifier.animateFloatingActionButton(
@@ -377,6 +401,8 @@ private fun MangaScreenSmallImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            useBlurredBackdrop = useBlurredBackdrop,
+                            backdropFadeColor = dynamicColors.topGradient.copy(alpha = 0.65f),
                         )
                     }
 
@@ -395,6 +421,7 @@ private fun MangaScreenSmallImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            accentColor = dynamicColors.accent,
                         )
                     }
 
@@ -410,6 +437,19 @@ private fun MangaScreenSmallImpl(
                             onTagSearch = onTagSearch,
                             onCopyTagToClipboard = onCopyTagToClipboard,
                             onEditNotes = onEditNotesClicked,
+                            chipContainerColor = if (dynamicColors.isActive) dynamicColors.chipContainer else null,
+                            chipContentColor = if (dynamicColors.isActive) dynamicColors.chipContent else null,
+                        )
+                    }
+
+                    item(
+                        key = "chapter_overview_card",
+                        contentType = "chapter_overview_card",
+                    ) {
+                        ChapterOverviewCard(
+                            chapters = chapters,
+                            accentColor = dynamicColors.accent,
+                            trackColor = dynamicColors.progressTrack,
                         )
                     }
 
@@ -440,6 +480,7 @@ private fun MangaScreenSmallImpl(
                 }
             }
         }
+    }
     }
 }
 
@@ -508,12 +549,25 @@ fun MangaScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
+    val (dynamicColors, useBlurredBackdrop) = rememberMangaVisualConfig(state.manga)
 
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
     }
 
+    Box(
+        modifier = Modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    dynamicColors.topGradient,
+                    dynamicColors.midGradient,
+                    dynamicColors.bottomGradient,
+                ),
+            ),
+        ),
+    ) {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             MangaToolbar(
                 modifier = Modifier.onSizeChanged { topBarHeight = it.height },
@@ -563,6 +617,8 @@ fun MangaScreenLargeImpl(
                     )
                 },
                 icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+                containerColor = dynamicColors.accent,
+                contentColor = dynamicColors.onAccent,
                 onClick = onContinueReading,
                 expanded = chapterListState.shouldExpandFAB(),
                 modifier = Modifier.animateFloatingActionButton(
@@ -601,6 +657,8 @@ fun MangaScreenLargeImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            useBlurredBackdrop = useBlurredBackdrop,
+                            backdropFadeColor = dynamicColors.topGradient.copy(alpha = 0.65f),
                         )
                         MangaActionRow(
                             favorite = state.manga.favorite,
@@ -613,6 +671,7 @@ fun MangaScreenLargeImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            accentColor = dynamicColors.accent,
                         )
                         ExpandableMangaDescription(
                             defaultExpandState = true,
@@ -622,6 +681,13 @@ fun MangaScreenLargeImpl(
                             onTagSearch = onTagSearch,
                             onCopyTagToClipboard = onCopyTagToClipboard,
                             onEditNotes = onEditNotesClicked,
+                            chipContainerColor = if (dynamicColors.isActive) dynamicColors.chipContainer else null,
+                            chipContentColor = if (dynamicColors.isActive) dynamicColors.chipContent else null,
+                        )
+                        ChapterOverviewCard(
+                            chapters = chapters,
+                            accentColor = dynamicColors.accent,
+                            trackColor = dynamicColors.progressTrack,
                         )
                     }
                 },
@@ -668,6 +734,34 @@ fun MangaScreenLargeImpl(
             )
         }
     }
+    }
+}
+
+@Composable
+private fun rememberMangaVisualConfig(manga: Manga): Pair<DynamicMangaColors, Boolean> {
+    val context = LocalContext.current
+    val uiPreferences = remember { context.appGraph.uiPreferences }
+    val dynamicMangaColorsEnabled by uiPreferences.dynamicMangaColors.collectAsState()
+    val coverBackgroundGradients by uiPreferences.coverBackgroundGradients.collectAsState()
+    val blurredCoverBackdrop by uiPreferences.blurredCoverBackdrop.collectAsState()
+    val dynamicButtonColors by uiPreferences.dynamicButtonColors.collectAsState()
+    val gradientIntensity by uiPreferences.gradientIntensity.collectAsState()
+    val gradientAnimation by uiPreferences.gradientAnimation.collectAsState()
+    val reducedAnimations by uiPreferences.reducedAnimations.collectAsState()
+    val isAmoled by uiPreferences.themeDarkAmoled.collectAsState()
+    val performanceProfile by uiPreferences.performanceProfile.collectAsState()
+
+    val colors = rememberDynamicMangaColors(
+        manga = manga,
+        enabled = dynamicMangaColorsEnabled,
+        useGradients = coverBackgroundGradients,
+        useButtonColors = dynamicButtonColors,
+        intensity = gradientIntensity,
+        animate = gradientAnimation && !reducedAnimations && performanceProfile != UiPreferences.PerformanceProfile.BATTERY_SAVER,
+        isAmoled = isAmoled,
+    )
+    val showBlur = blurredCoverBackdrop && performanceProfile != UiPreferences.PerformanceProfile.BATTERY_SAVER
+    return colors to showBlur
 }
 
 @Composable

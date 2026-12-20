@@ -44,7 +44,9 @@ object SettingsAppearanceScreen : SearchableSettings {
 
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
+            getDynamicCoverGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
+            getPerformanceGroup(uiPreferences = uiPreferences),
         )
     }
 
@@ -165,6 +167,79 @@ object SettingsAppearanceScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.imagesInDescription,
                     title = stringResource(MR.strings.pref_display_images_description),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getDynamicCoverGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val dynamicColorsEnabled by uiPreferences.dynamicMangaColors.collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = "Dynamic Cover Colors",
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.dynamicMangaColors,
+                    title = "Dynamic manga colors",
+                    subtitle = "Adapt manga details to each series' cover artwork",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.coverBackgroundGradients,
+                    title = "Cover background gradients",
+                    subtitle = "Smooth vertical gradient behind manga details",
+                    visible = dynamicColorsEnabled,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.blurredCoverBackdrop,
+                    title = "Blurred cover backdrop",
+                    subtitle = "Subtle cover backdrop behind the header",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.dynamicButtonColors,
+                    title = "Dynamic button colors",
+                    subtitle = "Color primary actions and genre chips from cover palette",
+                    visible = dynamicColorsEnabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.gradientIntensity,
+                    entries = UiPreferences.GradientIntensity.entries.associateWith { it.title },
+                    title = "Gradient intensity",
+                    visible = dynamicColorsEnabled,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.gradientAnimation,
+                    title = "Gradient animation",
+                    subtitle = "Smoothly transition colors when cover palette loads",
+                    visible = dynamicColorsEnabled,
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getPerformanceGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = "Experience & Performance",
+            preferenceItems = listOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.performanceProfile,
+                    entries = UiPreferences.PerformanceProfile.entries.associateWith { it.title },
+                    title = "Performance profile",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.reducedAnimations,
+                    title = "Reduced animations",
+                    subtitle = "Minimize motion and transition effects",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.hapticFeedback,
+                    title = "Haptic feedback",
+                    subtitle = "Subtle tactile feedback for supported actions",
                 ),
             ),
         )
