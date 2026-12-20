@@ -1,4 +1,4 @@
-# Yomiko Build Guide
+# Shingen Build Guide
 
 ## Environment Requirements
 
@@ -10,17 +10,18 @@
 ## Verified Build & Test Commands
 
 ```powershell
-# Compile debug APK (universal + ABI splits)
-.\gradlew.bat :app:assembleDebug --no-daemon
-
 # Run domain and app unit tests
 .\gradlew.bat :domain:testDebugUnitTest :app:testDebugUnitTest --no-daemon
+
+# Compile debug APK (universal + ABI splits)
+.\gradlew.bat :app:assembleDebug --no-daemon
 ```
 
 ## Generated APK Output
 
 - `app/build/outputs/apk/debug/app-universal-debug.apk`
-- Packaged distribution copy: `dist/Yomiko-v1.0.0-debug.apk`
+- Packaged distribution copy: `dist/Shingen-v1.0.0.apk`
+- High-resolution distribution logo: `dist/shingen-logo.png`
 
 ## Release Signing Procedure
 

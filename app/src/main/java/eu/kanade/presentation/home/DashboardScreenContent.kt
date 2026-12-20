@@ -67,7 +67,7 @@ fun DashboardScreenContent(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Yomiko",
+                        text = "SHINGEN",
                         fontWeight = FontWeight.Bold,
                     )
                 },
@@ -460,7 +460,7 @@ private fun EmptyDashboardCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Welcome to Yomiko",
+                text = "Welcome to Shingen",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )

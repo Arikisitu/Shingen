@@ -7,8 +7,8 @@
 
 ## Key Modifications
 
-- Independent application ID (`app.yomiko.reader`), version (`1.0.0`), custom vector icons, and Yomiko Purple (`#8B5CF6`) default theme.
-- Modular Yomiko additions:
+- Independent application ID (`app.shingen.reader`), version (`1.0.0`), official Shingen emblem assets, and Crimson & Obsidian default theme.
+- Modular Shingen additions:
   - `CoverColorExtractor.kt` & `ChapterOverviewCard.kt` (dynamic cover gradients and details overview)
   - `SmartReadingModeDetector.kt` & `YomikoReaderOverlay.kt` (smart reading suggestions & webtoon auto-scroll)
   - `ChapterListOptimizer.kt`, `ChapterToolsBar.kt`, & natural sorting in `ChapterSort.kt`
@@ -18,5 +18,5 @@
 
 1. Fetch upstream tags (`git fetch origin --tags`).
 2. Merge or cherry-pick target release tag into `yomiko-dev`.
-3. Keep `app/build.gradle.kts` (`applicationId`, `versionName`), `i18n/.../base/strings.xml` (`app_name`), `AboutScreen.kt`, `MoreScreen.kt`, and Yomiko's modular files intact during conflict resolution.
+3. Keep `app/build.gradle.kts` (`applicationId`, `versionName`), `i18n/.../base/strings.xml` (`app_name`), `AboutScreen.kt`, `MoreScreen.kt`, and Shingen's modular files intact during conflict resolution.
 4. Re-run `:domain:testDebugUnitTest`, `:app:testDebugUnitTest`, and `:app:assembleDebug`.

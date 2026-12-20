@@ -35,7 +35,7 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.yomiko.reader"
+        applicationId = "app.shingen.reader"
 
         versionCode = 1
         versionName = "1.0.0"

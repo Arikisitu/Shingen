@@ -376,7 +376,7 @@ object SettingsDataScreen : SearchableSettings {
                 options = exportOptions,
                 onConfirm = { options ->
                     exportOptions = options
-                    saveFileLauncher.launch("yomiko_library.csv")
+                    saveFileLauncher.launch("shingen_library.csv")
                 },
                 onDismissRequest = { showDialog = false },
             )

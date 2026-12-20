@@ -35,7 +35,7 @@ data object DashboardTab : Tab {
             return TabOptions(
                 index = 0u,
                 title = "Home",
-                icon = painterResource(R.drawable.ic_yomiko),
+                icon = painterResource(R.drawable.ic_shingen_notif),
             )
         }
 

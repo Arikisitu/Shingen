@@ -1,4 +1,4 @@
-name: Yomiko CI
+name: Shingen CI
 
 on:
   push:
@@ -23,5 +23,5 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: yomiko-debug-apk
+          name: shingen-debug-apk
           path: app/build/outputs/apk/debug/*.apk
