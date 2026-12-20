@@ -64,6 +64,21 @@ class UiPreferences(
 
     val performanceProfile: Preference<PerformanceProfile> = preferenceStore.getEnum("pref_performance_profile", PerformanceProfile.AUTOMATIC)
 
+    // Reading Goals & Home Dashboard
+    val dailyChapterGoal: Preference<Int> = preferenceStore.getInt("pref_daily_chapter_goal", 3)
+
+    val weeklyChapterGoal: Preference<Int> = preferenceStore.getInt("pref_weekly_chapter_goal", 20)
+
+    val showHomeContinueReading: Preference<Boolean> = preferenceStore.getBoolean("pref_home_continue_reading", true)
+
+    val showHomeRecentlyUpdated: Preference<Boolean> = preferenceStore.getBoolean("pref_home_recently_updated", true)
+
+    val showHomeRecentlyAdded: Preference<Boolean> = preferenceStore.getBoolean("pref_home_recently_added", true)
+
+    val showHomeRediscover: Preference<Boolean> = preferenceStore.getBoolean("pref_home_rediscover", true)
+
+    val showHomeRecommendations: Preference<Boolean> = preferenceStore.getBoolean("pref_home_recommendations", true)
+
     enum class GradientIntensity(val title: String, val factor: Float) {
         SUBTLE("Subtle", 0.55f),
         BALANCED("Balanced", 1.0f),

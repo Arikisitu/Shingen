@@ -64,9 +64,9 @@ object HomeScreen : Screen() {
     private const val TabNavigatorKey = "HomeTabs"
 
     private val TABS = listOf(
+        DashboardTab,
         LibraryTab,
         UpdatesTab,
-        HistoryTab,
         BrowseTab,
         MoreTab,
     )
@@ -143,7 +143,7 @@ object HomeScreen : Screen() {
                         tabNavigator.current = when (it) {
                             is Tab.Library -> LibraryTab
                             Tab.Updates -> UpdatesTab
-                            Tab.History -> HistoryTab
+                            Tab.History -> DashboardTab
                             is Tab.Browse -> {
                                 if (it.toExtensions) {
                                     BrowseTab.showExtension()
@@ -151,6 +151,10 @@ object HomeScreen : Screen() {
                                 BrowseTab
                             }
                             is Tab.More -> MoreTab
+                        }
+
+                        if (it is Tab.History) {
+                            navigator.push(eu.kanade.tachiyomi.ui.history.HistoryScreen())
                         }
 
                         if (it is Tab.Library && it.mangaIdToOpen != null) {
