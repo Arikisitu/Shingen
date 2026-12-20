@@ -22,6 +22,42 @@ class ReaderPreferences(
 
     val pageTransitions: Preference<Boolean> = preferenceStore.getBoolean("pref_enable_transitions_key", true)
 
+    val smartReadingMode: Preference<Boolean> = preferenceStore.getBoolean("pref_smart_reading_mode", true)
+
+    val smartReadingDismissedMangaIds: Preference<Set<String>> = preferenceStore.getStringSet(
+        "pref_smart_reading_dismissed_ids",
+        emptySet(),
+    )
+
+    val preloadLevel: Preference<PreloadLevel> = preferenceStore.getEnum(
+        "pref_reader_preload_level",
+        PreloadLevel.BALANCED,
+    )
+
+    val autoScrollSpeed: Preference<AutoScrollSpeed> = preferenceStore.getEnum(
+        "pref_reader_auto_scroll_speed",
+        AutoScrollSpeed.NORMAL,
+    )
+
+    val autoScrollCustomDpPerSec: Preference<Int> = preferenceStore.getInt(
+        "pref_reader_auto_scroll_custom_dp",
+        75,
+    )
+
+    enum class PreloadLevel(val title: String, val aheadPages: Int) {
+        OFF("Off", 1),
+        LOW("Low", 2),
+        BALANCED("Balanced", 4),
+        HIGH("High", 8),
+    }
+
+    enum class AutoScrollSpeed(val title: String, val dpPerSecond: Int) {
+        SLOW("Slow", 40),
+        NORMAL("Normal", 75),
+        FAST("Fast", 130),
+        CUSTOM("Custom", 75),
+    }
+
     val loadAheadOnlyOverWifi: Preference<Boolean> = preferenceStore.getBoolean(
         "pref_reader_load_ahead_only_over_wifi",
         true,

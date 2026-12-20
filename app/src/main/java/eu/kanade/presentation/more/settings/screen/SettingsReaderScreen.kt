@@ -64,6 +64,23 @@ object SettingsReaderScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_load_ahead_only_over_wifi),
                 subtitle = stringResource(MR.strings.pref_load_ahead_only_over_wifi_summary),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.smartReadingMode,
+                title = "Smart reading mode",
+                subtitle = "Suggest optimal reading mode for manga, webtoons, and comics",
+            ),
+            Preference.PreferenceItem.ListPreference(
+                preference = readerPref.preloadLevel,
+                entries = ReaderPreferences.PreloadLevel.entries.associateWith { it.title },
+                title = "Page preloading",
+            ),
+            Preference.PreferenceItem.ListPreference(
+                preference = readerPref.autoScrollSpeed,
+                entries = ReaderPreferences.AutoScrollSpeed.entries
+                    .filter { it != ReaderPreferences.AutoScrollSpeed.CUSTOM }
+                    .associateWith { it.title },
+                title = "Webtoon auto-scroll speed",
+            ),
             getDisplayGroup(readerPreferences = readerPref),
             getEInkGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),

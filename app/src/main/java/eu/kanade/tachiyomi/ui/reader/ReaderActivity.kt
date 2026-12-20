@@ -25,13 +25,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -56,6 +61,8 @@ import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.presentation.reader.SmartReadingModeBanner
+import eu.kanade.presentation.reader.WebtoonAutoScrollPill
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.ImageDecoder
@@ -75,8 +82,12 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.setting.SmartReadingModeDetector
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.readerBackgroundColor
@@ -260,6 +271,58 @@ class ReaderActivity : BaseActivity() {
             )
         }
 
+        val isWebtoonViewer = state.viewer is WebtoonViewer
+        var isAutoScrolling by remember { mutableStateOf(false) }
+        val autoScrollSpeed by readerPreferences.autoScrollSpeed.collectAsState()
+        val smartReadingEnabled by readerPreferences.smartReadingMode.collectAsState()
+        val dismissedSmartIds by readerPreferences.smartReadingDismissedMangaIds.collectAsState()
+        var smartBannerDismissedThisSession by remember(state.manga?.id) { mutableStateOf(false) }
+
+        val smartDetection = remember(
+            state.manga,
+            state.currentPage,
+            smartReadingEnabled,
+            dismissedSmartIds,
+            smartBannerDismissedThisSession,
+        ) {
+            val manga = state.manga
+            if (!smartReadingEnabled || manga == null || smartBannerDismissedThisSession ||
+                dismissedSmartIds.contains(manga.id.toString())
+            ) {
+                null
+            } else {
+                val hasManualOverride = viewModel.getMangaReadingMode(resolveDefault = false) != ReadingMode.DEFAULT.flagValue
+                val currentMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
+                SmartReadingModeDetector.detect(
+                    manga = manga,
+                    currentMode = currentMode,
+                    hasManualModeOverride = hasManualOverride,
+                    pageDimensions = emptyList(),
+                ).takeIf { it.suggestedMode != null }
+            }
+        }
+
+        // Lifecycle-aware smooth auto-scroll for WebtoonViewer
+        LaunchedEffect(isAutoScrolling, autoScrollSpeed, isWebtoonViewer, state.menuVisible, state.dialog) {
+            val webtoonViewer = state.viewer as? WebtoonViewer ?: return@LaunchedEffect
+            if (!isAutoScrolling || state.menuVisible || state.dialog != null) return@LaunchedEffect
+            val density = resources.displayMetrics.density
+            var remainder = 0f
+            while (isActive) {
+                val pxPerFrame = (autoScrollSpeed.dpPerSecond * density) / 60f + remainder
+                val step = pxPerFrame.toInt()
+                remainder = pxPerFrame - step
+                if (step > 0) {
+                    if (!webtoonViewer.recycler.canScrollVertically(1)) {
+                        isAutoScrolling = false
+                        break
+                    }
+                    webtoonViewer.recycler.scrollBy(0, step)
+                }
+                delay(16L)
+            }
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             if (!state.menuVisible && showPageNumber) {
                 ReaderPageIndicator(
@@ -270,6 +333,46 @@ class ReaderActivity : BaseActivity() {
                         .navigationBarsPadding(),
                 )
             }
+
+            SmartReadingModeBanner(
+                visible = smartDetection != null && !state.menuVisible,
+                reason = smartDetection?.reason.orEmpty(),
+                suggestedMode = smartDetection?.suggestedMode,
+                onAccept = { mode ->
+                    viewModel.setMangaReadingMode(mode)
+                    smartBannerDismissedThisSession = true
+                },
+                onDismiss = { smartBannerDismissedThisSession = true },
+                onDontAskAgain = {
+                    state.manga?.id?.let { id ->
+                        readerPreferences.smartReadingDismissedMangaIds.set(dismissedSmartIds + id.toString())
+                    }
+                    smartBannerDismissedThisSession = true
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding(),
+            )
+
+            WebtoonAutoScrollPill(
+                visible = isWebtoonViewer && (state.menuVisible || isAutoScrolling),
+                isAutoScrolling = isAutoScrolling,
+                speed = autoScrollSpeed,
+                onToggleAutoScroll = { isAutoScrolling = !isAutoScrolling },
+                onCycleSpeed = {
+                    val speeds = listOf(
+                        ReaderPreferences.AutoScrollSpeed.SLOW,
+                        ReaderPreferences.AutoScrollSpeed.NORMAL,
+                        ReaderPreferences.AutoScrollSpeed.FAST,
+                    )
+                    val next = speeds[(speeds.indexOf(autoScrollSpeed) + 1) % speeds.size]
+                    readerPreferences.autoScrollSpeed.set(next)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = if (state.menuVisible) 76.dp else 16.dp),
+            )
 
             ContentOverlay(state = state)
 

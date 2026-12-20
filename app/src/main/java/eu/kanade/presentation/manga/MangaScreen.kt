@@ -33,7 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,9 +53,14 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.relativeDateText
+import eu.kanade.presentation.manga.components.ChapterDisplayNode
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
+import eu.kanade.presentation.manga.components.ChapterListOptimizer
 import eu.kanade.presentation.manga.components.ChapterOverviewCard
+import eu.kanade.presentation.manga.components.ChapterRangeHeader
+import eu.kanade.presentation.manga.components.ChapterToolsBar
+import eu.kanade.presentation.manga.components.DuplicateGroupBadgeRow
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.manga.components.MangaActionRow
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
@@ -68,6 +76,7 @@ import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -271,7 +280,14 @@ private fun MangaScreenSmallImpl(
     onInvertSelection: () -> Unit,
 ) {
     val chapterListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val (dynamicColors, useBlurredBackdrop) = rememberMangaVisualConfig(state.manga)
+
+    var chapterSearchQuery by remember { mutableStateOf("") }
+    var chapterRangeSize by remember { mutableIntStateOf(0) }
+    var groupDuplicateChapters by remember { mutableStateOf(false) }
+    val expandedRanges = remember { mutableStateMapOf<String, Boolean>() }
+    val expandedDupes = remember { mutableStateMapOf<Long, Boolean>() }
 
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
@@ -457,17 +473,66 @@ private fun MangaScreenSmallImpl(
                         key = MangaScreenItem.CHAPTER_HEADER,
                         contentType = MangaScreenItem.CHAPTER_HEADER,
                     ) {
-                        ChapterHeader(
-                            enabled = !isAnySelected,
-                            chapterCount = chapters.size,
-                            missingChapterCount = state.missingChapterCount,
-                            onClick = onFilterClicked,
-                        )
+                        Column {
+                            ChapterHeader(
+                                enabled = !isAnySelected,
+                                chapterCount = chapters.size,
+                                missingChapterCount = state.missingChapterCount,
+                                onClick = onFilterClicked,
+                            )
+                            ChapterToolsBar(
+                                searchQuery = chapterSearchQuery,
+                                onSearchQueryChange = { chapterSearchQuery = it },
+                                rangeSize = chapterRangeSize,
+                                onRangeSizeChange = {
+                                    chapterRangeSize = it
+                                    expandedRanges.clear()
+                                },
+                                groupDuplicates = groupDuplicateChapters,
+                                onGroupDuplicatesChange = { groupDuplicateChapters = it },
+                                onJumpFirst = {
+                                    val idx = chapters.indexOfLast { !it.chapter.read }.takeIf { it >= 0 }
+                                        ?: chapters.lastIndex
+                                    if (idx >= 0) {
+                                        scope.launch { chapterListState.animateScrollToItem(5 + idx) }
+                                    }
+                                },
+                                onJumpLatest = {
+                                    if (chapters.isNotEmpty()) {
+                                        scope.launch { chapterListState.animateScrollToItem(5) }
+                                    }
+                                },
+                                onJumpNextUnread = {
+                                    val unreadIdx = chapters.indexOfLast { !it.chapter.read }
+                                    if (unreadIdx >= 0) {
+                                        scope.launch { chapterListState.animateScrollToItem(5 + unreadIdx) }
+                                    }
+                                },
+                                onJumpToNumber = { num ->
+                                    val targetIdx = chapters.indexOfFirst { it.chapter.chapterNumber == num }
+                                        .takeIf { it >= 0 }
+                                        ?: chapters.indices.minByOrNull {
+                                            kotlin.math.abs(chapters[it].chapter.chapterNumber - num)
+                                        }
+                                    if (targetIdx != null && targetIdx >= 0) {
+                                        scope.launch { chapterListState.animateScrollToItem(5 + targetIdx) }
+                                    }
+                                },
+                                accentColor = dynamicColors.accent,
+                            )
+                        }
                     }
 
-                    sharedChapterItems(
+                    optimizedOrSharedChapterItems(
                         manga = state.manga,
-                        chapters = listItem,
+                        chapters = chapters,
+                        listItems = listItem,
+                        searchQuery = chapterSearchQuery,
+                        rangeSize = chapterRangeSize,
+                        groupDuplicates = groupDuplicateChapters,
+                        expandedRanges = expandedRanges,
+                        expandedDupes = expandedDupes,
+                        accentColor = dynamicColors.accent,
                         isAnyChapterSelected = state.selectedChapters.isNotEmpty(),
                         chapterSwipeStartAction = chapterSwipeStartAction,
                         chapterSwipeEndAction = chapterSwipeEndAction,
@@ -549,7 +614,14 @@ fun MangaScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val (dynamicColors, useBlurredBackdrop) = rememberMangaVisualConfig(state.manga)
+
+    var chapterSearchQuery by remember { mutableStateOf("") }
+    var chapterRangeSize by remember { mutableIntStateOf(0) }
+    var groupDuplicateChapters by remember { mutableStateOf(false) }
+    val expandedRanges = remember { mutableStateMapOf<String, Boolean>() }
+    val expandedDupes = remember { mutableStateMapOf<Long, Boolean>() }
 
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
@@ -806,6 +878,141 @@ private fun SharedMangaBottomActionMenu(
     )
 }
 
+private fun LazyListScope.optimizedOrSharedChapterItems(
+    manga: Manga,
+    chapters: List<ChapterList.Item>,
+    listItems: List<ChapterList>,
+    searchQuery: String,
+    rangeSize: Int,
+    groupDuplicates: Boolean,
+    expandedRanges: MutableMap<String, Boolean>,
+    expandedDupes: MutableMap<Long, Boolean>,
+    accentColor: Color,
+    isAnyChapterSelected: Boolean,
+    chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
+    chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
+    onChapterClicked: (Chapter) -> Unit,
+    onDownloadChapter: ((List<ChapterList.Item>, ChapterDownloadAction) -> Unit)?,
+    downloadProgressProvider: (chapterId: Long) -> Int,
+    onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
+    onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
+) {
+    if (searchQuery.isBlank() && rangeSize == 0 && !groupDuplicates) {
+        sharedChapterItems(
+            manga = manga,
+            chapters = listItems,
+            isAnyChapterSelected = isAnyChapterSelected,
+            chapterSwipeStartAction = chapterSwipeStartAction,
+            chapterSwipeEndAction = chapterSwipeEndAction,
+            onChapterClicked = onChapterClicked,
+            onDownloadChapter = onDownloadChapter,
+            downloadProgressProvider = downloadProgressProvider,
+            onChapterSelected = onChapterSelected,
+            onChapterSwipe = onChapterSwipe,
+        )
+        return
+    }
+
+    val filtered = ChapterListOptimizer.filterChapters(chapters, searchQuery)
+    val nodes = ChapterListOptimizer.buildNodes(filtered, groupDuplicates)
+    val buckets = ChapterListOptimizer.groupByRange(nodes, rangeSize)
+
+    for (bucket in buckets) {
+        val showHeader = rangeSize > 0 && bucket.label.isNotEmpty()
+        val isBucketExpanded = if (showHeader) expandedRanges[bucket.id] ?: (buckets.indexOf(bucket) == 0) else true
+
+        if (showHeader) {
+            item(
+                key = "range_header_${bucket.id}",
+                contentType = "range_header",
+            ) {
+                ChapterRangeHeader(
+                    label = bucket.label,
+                    expanded = isBucketExpanded,
+                    onToggle = { expandedRanges[bucket.id] = !isBucketExpanded },
+                    accentColor = accentColor,
+                )
+            }
+        }
+
+        if (isBucketExpanded) {
+            for (node in bucket.nodes) {
+                when (node) {
+                    is ChapterDisplayNode.Single -> {
+                        item(
+                            key = "opt_ch_${node.item.id}",
+                            contentType = MangaScreenItem.CHAPTER,
+                        ) {
+                            RenderChapterRow(
+                                manga = manga,
+                                item = node.item,
+                                isAnyChapterSelected = isAnyChapterSelected,
+                                chapterSwipeStartAction = chapterSwipeStartAction,
+                                chapterSwipeEndAction = chapterSwipeEndAction,
+                                onChapterClicked = onChapterClicked,
+                                onDownloadChapter = onDownloadChapter,
+                                downloadProgressProvider = downloadProgressProvider,
+                                onChapterSelected = onChapterSelected,
+                                onChapterSwipe = onChapterSwipe,
+                            )
+                        }
+                    }
+                    is ChapterDisplayNode.DuplicateGroup -> {
+                        val isDupeExpanded = expandedDupes[node.primary.id] ?: false
+                        item(
+                            key = "opt_dup_primary_${node.primary.id}",
+                            contentType = MangaScreenItem.CHAPTER,
+                        ) {
+                            RenderChapterRow(
+                                manga = manga,
+                                item = node.primary,
+                                isAnyChapterSelected = isAnyChapterSelected,
+                                chapterSwipeStartAction = chapterSwipeStartAction,
+                                chapterSwipeEndAction = chapterSwipeEndAction,
+                                onChapterClicked = onChapterClicked,
+                                onDownloadChapter = onDownloadChapter,
+                                downloadProgressProvider = downloadProgressProvider,
+                                onChapterSelected = onChapterSelected,
+                                onChapterSwipe = onChapterSwipe,
+                            )
+                        }
+                        item(
+                            key = "opt_dup_toggle_${node.primary.id}",
+                            contentType = "dup_toggle",
+                        ) {
+                            DuplicateGroupBadgeRow(
+                                count = node.alternatives.size,
+                                expanded = isDupeExpanded,
+                                onToggle = { expandedDupes[node.primary.id] = !isDupeExpanded },
+                            )
+                        }
+                        if (isDupeExpanded) {
+                            items(
+                                items = node.alternatives,
+                                key = { alt -> "opt_dup_alt_${alt.id}" },
+                                contentType = { MangaScreenItem.CHAPTER },
+                            ) { alt ->
+                                RenderChapterRow(
+                                    manga = manga,
+                                    item = alt,
+                                    isAnyChapterSelected = isAnyChapterSelected,
+                                    chapterSwipeStartAction = chapterSwipeStartAction,
+                                    chapterSwipeEndAction = chapterSwipeEndAction,
+                                    onChapterClicked = onChapterClicked,
+                                    onDownloadChapter = onDownloadChapter,
+                                    downloadProgressProvider = downloadProgressProvider,
+                                    onChapterSelected = onChapterSelected,
+                                    onChapterSwipe = onChapterSwipe,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun LazyListScope.sharedChapterItems(
     manga: Manga,
     chapters: List<ChapterList>,
@@ -828,64 +1035,90 @@ private fun LazyListScope.sharedChapterItems(
         },
         contentType = { MangaScreenItem.CHAPTER },
     ) { item ->
-        val haptic = LocalHapticFeedback.current
-
         when (item) {
             is ChapterList.MissingCount -> {
                 MissingChapterCountListItem(count = item.count)
             }
             is ChapterList.Item -> {
-                MangaChapterListItem(
-                    title = if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
-                        stringResource(
-                            MR.strings.display_mode_chapter,
-                            formatChapterNumber(item.chapter.chapterNumber),
-                        )
-                    } else {
-                        item.chapter.name
-                    },
-                    date = relativeDateText(item.chapter.dateUpload),
-                    readProgress = item.chapter.lastPageRead
-                        .takeIf { !item.chapter.read && it > 0L }
-                        ?.let {
-                            stringResource(
-                                MR.strings.chapter_progress,
-                                it + 1,
-                            )
-                        },
-                    scanlator = item.chapter.scanlator.takeIf { !it.isNullOrBlank() },
-                    read = item.chapter.read,
-                    bookmark = item.chapter.bookmark,
-                    selected = item.selected,
-                    downloadIndicatorEnabled = !isAnyChapterSelected && !manga.isLocal(),
-                    downloadStateProvider = { item.downloadState },
-                    downloadProgressProvider = { downloadProgressProvider(item.id) },
+                RenderChapterRow(
+                    manga = manga,
+                    item = item,
+                    isAnyChapterSelected = isAnyChapterSelected,
                     chapterSwipeStartAction = chapterSwipeStartAction,
                     chapterSwipeEndAction = chapterSwipeEndAction,
-                    onLongClick = {
-                        onChapterSelected(item, !item.selected, true)
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    },
-                    onClick = {
-                        onChapterItemClick(
-                            chapterItem = item,
-                            isAnyChapterSelected = isAnyChapterSelected,
-                            onToggleSelection = { onChapterSelected(item, !item.selected, false) },
-                            onChapterClicked = onChapterClicked,
-                        )
-                    },
-                    onDownloadClick = if (onDownloadChapter != null) {
-                        { onDownloadChapter(listOf(item), it) }
-                    } else {
-                        null
-                    },
-                    onChapterSwipe = {
-                        onChapterSwipe(item, it)
-                    },
+                    onChapterClicked = onChapterClicked,
+                    onDownloadChapter = onDownloadChapter,
+                    downloadProgressProvider = downloadProgressProvider,
+                    onChapterSelected = onChapterSelected,
+                    onChapterSwipe = onChapterSwipe,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun RenderChapterRow(
+    manga: Manga,
+    item: ChapterList.Item,
+    isAnyChapterSelected: Boolean,
+    chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
+    chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
+    onChapterClicked: (Chapter) -> Unit,
+    onDownloadChapter: ((List<ChapterList.Item>, ChapterDownloadAction) -> Unit)?,
+    downloadProgressProvider: (chapterId: Long) -> Int,
+    onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
+    onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    MangaChapterListItem(
+        title = if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
+            stringResource(
+                MR.strings.display_mode_chapter,
+                formatChapterNumber(item.chapter.chapterNumber),
+            )
+        } else {
+            item.chapter.name
+        },
+        date = relativeDateText(item.chapter.dateUpload),
+        readProgress = item.chapter.lastPageRead
+            .takeIf { !item.chapter.read && it > 0L }
+            ?.let {
+                stringResource(
+                    MR.strings.chapter_progress,
+                    it + 1,
+                )
+            },
+        scanlator = item.chapter.scanlator.takeIf { !it.isNullOrBlank() },
+        read = item.chapter.read,
+        bookmark = item.chapter.bookmark,
+        selected = item.selected,
+        downloadIndicatorEnabled = !isAnyChapterSelected && !manga.isLocal(),
+        downloadStateProvider = { item.downloadState },
+        downloadProgressProvider = { downloadProgressProvider(item.id) },
+        chapterSwipeStartAction = chapterSwipeStartAction,
+        chapterSwipeEndAction = chapterSwipeEndAction,
+        onLongClick = {
+            onChapterSelected(item, !item.selected, true)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        },
+        onClick = {
+            onChapterItemClick(
+                chapterItem = item,
+                isAnyChapterSelected = isAnyChapterSelected,
+                onToggleSelection = { onChapterSelected(item, !item.selected, false) },
+                onChapterClicked = onChapterClicked,
+            )
+        },
+        onDownloadClick = if (onDownloadChapter != null) {
+            { onDownloadChapter(listOf(item), it) }
+        } else {
+            null
+        },
+        onChapterSwipe = {
+            onChapterSwipe(item, it)
+        },
+    )
 }
 
 private fun onChapterItemClick(

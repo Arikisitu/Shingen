@@ -362,6 +362,11 @@ class ReaderViewModel(
                     ::canLoadAhead,
                     manga,
                     source,
+                    preloadPagesProvider = {
+                        val base = readerPreferences.preloadLevel.get().aheadPages
+                        val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                        if (am?.isLowRamDevice == true) base.coerceAtMost(2) else base
+                    },
                 )
 
                 chapterList = loadChapterList()
